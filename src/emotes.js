@@ -4,7 +4,7 @@
 // quaternion), keys eased with smoothstep, held before the first / after the last key, looped on
 // time % len. Bones the rig lacks are ignored; untracked bones keep the locomotion pose. Runs after
 // the animator each frame, so it wins while playing and blends out when stopped (moving stops it).
-// One player per avatar: the local player's and every remote passenger's.
+// One player per avatar: the local player's and every other kid's.
 import { Euler, Quaternion } from 'three'
 import { EMOTES } from './config.js'
 import { emoteClip } from './bloxity.js'

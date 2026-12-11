@@ -22,6 +22,7 @@ export const player = {
   tired: false, // out of breath on board (rules.js): no sprinting // food effects on board (inflight.js): walk / sprint and jump multipliers
   stun: 0, // s left knocked back (guards.js shove): input ignored, the knock-back velocity glides out
   auto: null, // { x, z, speed, face? }: autopilot walks to this point (queue, check-in desk)
+  gravityK: 1, // Get Adopted: a family world's gravity (the moon is floaty)
 }
 
 const HALF = PLAYER_DIMS.height / 2 // capsule centre above the feet
@@ -144,7 +145,7 @@ function step(dt) {
   }
   jumpQueued = Math.max(0, jumpQueued - dt)
 
-  player.velocity.y += PHYSICS.gravity * dt
+  player.velocity.y += PHYSICS.gravity * player.gravityK * dt
   if (player.grounded && !jumped && player.velocity.y < -2) player.velocity.y = -2 // stay pressed to slopes
 
   const desired = { x: player.velocity.x * dt, y: player.velocity.y * dt, z: player.velocity.z * dt }

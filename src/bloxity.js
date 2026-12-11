@@ -186,7 +186,7 @@ export function init() {
     )
     initPlatformFeatures(SDK)
 
-    SDK.game.loadingStep('Building the airport')
+    SDK.game.loadingStep("Building the Children's Home")
   } catch (err) {
     console.warn('[bloxity] init failed; running without the SDK', err)
     authState.ready = true
@@ -470,7 +470,7 @@ export function getToken() {
   }
 }
 
-// The signed-in player's look for the other passengers to draw: JSON { equipped, proportions }, ''
+// The signed-in player's look for the other kids to draw: JSON { equipped, proportions }, ''
 // for the default look.
 export function lookJson() {
   if (!authState.user) return ''

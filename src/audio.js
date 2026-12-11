@@ -9,7 +9,7 @@
 // silently dropped (the cutscene keeps playing either way).
 import { AUDIO } from './config.js'
 
-const A = { ctx: null, master: null, sfx: null, verb: null, amb: null, loops: null, noise: {}, indoor: 0 }
+const A = { ctx: null, master: null, sfx: null, verb: null, amb: null, loops: null, music: null, noise: {}, indoor: 0 }
 const unlockHooks = []
 let muted = false
 try {
@@ -113,6 +113,13 @@ export function initAudio() {
   A.amb.connect(A.master)
   A.loops = ctx.createGain()
   A.loops.connect(A.master)
+  // Music bus (home/music.js): its own fader, a little of it into the hall reverb.
+  A.music = ctx.createGain()
+  A.music.gain.value = AUDIO.music ?? 0.4
+  A.music.connect(A.master)
+  const mv = ctx.createGain()
+  mv.gain.value = 0.35
+  A.music.connect(mv).connect(A.verb)
   A.noise = { white: makeNoise(ctx, 2, 'white'), pink: makeNoise(ctx, 4, 'pink'), brown: makeNoise(ctx, 4, 'brown') }
 
   const unlock = () => {
@@ -788,5 +795,17 @@ export function updateAmbience(dt) {
 // Extra one-shots registered by other modules (trolls.js, tools.js) with the same synth helpers:
 // build({ now, out, tone, noise }, opts). Played through sfx(name) like the built-in ones.
 export function registerSfx(name, build) {
-  SFX[name] = (o) => build({ now, out, tone, noise }, o)
+  SFX[name] = (o) => build({ now, out, tone, noise, bell }, o)
+}
+
+// The synth building blocks for modules that schedule their own notes (home/music.js): `out(vol, pan,
+// dest)` defaults to the sfx bus; pass kit.music as dest for the music bus. Null until audio exists.
+export function audioKit() {
+  if (!A.ctx) return null
+  return { ctx: A.ctx, now, out, tone, noise, bell, live, music: A.music, sfxBus: A.sfx }
+}
+// Music fader (0..1 of AUDIO.music): ducking under big moments.
+export function setMusicLevel(k, glide = 0.4) {
+  if (!A.music) return
+  A.music.gain.setTargetAtTime((AUDIO.music ?? 0.4) * Math.max(0, k), A.ctx.currentTime, glide)
 }

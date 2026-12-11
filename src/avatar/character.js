@@ -16,6 +16,7 @@ import { Bone, BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial 
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { clone as cloneSkeleton } from 'three/examples/jsm/utils/SkeletonUtils.js'
 import { CHARACTER_COLORS, MATERIAL_PBR, PLAYER_DIMS, RIG_HEIGHT } from '../config.js'
+import { applyProportions } from './loader.js'
 
 const { skin: SKIN, suit: SUIT, hair: HAIR } = CHARACTER_COLORS
 
@@ -125,6 +126,7 @@ export function buildDefaultCharacter() {
     if (o.name) root.nodes[o.name] = o
   })
   root.scale.setScalar(PLAYER_DIMS.height / RIG_HEIGHT)
+  applyProportions(root, null) // the kid look
   return root
 }
 
@@ -150,6 +152,7 @@ export async function loadBaseCharacter() {
       if (o.name) root.nodes[o.name] = o
     })
     root.scale.setScalar(PLAYER_DIMS.height / RIG_HEIGHT)
+    applyProportions(root, null) // the kid look
     return root
   } catch (err) {
     basePromise = null

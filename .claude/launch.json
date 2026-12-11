@@ -17,8 +17,20 @@
     {
       "name": "flight-mobilehud",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "set VITE_DEV_MODE=true&& npx vite --port 5437 --strictPort --mode development"],
+      "runtimeArgs": [
+        "/c",
+        "set VITE_DEV_MODE=true&& npx vite --port 5437 --strictPort --mode development"
+      ],
       "port": 5437
+    },
+    {
+      "name": "home",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": [
+        "/c",
+        "set VITE_DEV_MODE=true&& npx vite --port 5441 --strictPort --mode development"
+      ],
+      "port": 5441
     }
   ]
 }

@@ -1,25 +1,30 @@
-// Coins + unlocks. Everything is bought with coins earned in game: no premium currency.
-// Where it is saved is net.js's call: a signed-in player's progress lives on the server
-// (../Dont-miss-your-flight-backend), a guest's (or everyone's without a server) in this browser.
-// `snapshot()` is the saved shape, `hydrate(doc)` loads one; every change calls the save hook.
+// The save: coins + everything you've collected in Get Adopted. Everything is bought with coins earned
+// in game: no premium currency. Where it is saved is net.js's call: a signed-in player's progress lives
+// on the server (../Get-adopted-backend), a guest's (or everyone's without a server) in this browser.
+// `snapshot()` is the saved shape (bounded again by the backend's sanitize.ts), `hydrate(doc)` loads one;
+// every change calls the save hook.
 //
-// data: coins, suitcases/suitcase, hats/hat (the jobs: 'security' | 'pilot'), passes (SHOP.passes
-// ids), visited (DESTINATIONS codes), dest (booked DESTINATIONS index), timed { id: epoch ms the
-// timed reward ends, on the server's clock } and dailyLocal (the offline Daily Reward calendar).
+// data: coins, families (FAMILIES ids collected), goldens (golden pancakes), adoptions (times adopted),
+// worlds (family worlds visited), moments ("<family>-<moment>"), outfit (the worn outfit code) +
+// wardrobe ("<slot>-<id>" bought), mannersBest (0..4), milestones (collection chests claimed),
+// parented (kids adopted as a parent), timed { id: epoch ms a timed reward ends, server clock } and
+// dailyLocal (the offline Daily Reward calendar, kept for a Daily Reward later).
 import { START_COINS } from './config.js'
 
-const KEY = 'dmyf-save-v1'
+const KEY = 'getadopted-save-v1'
 const DAY_MS = 86_400_000
 const defaults = () => ({
   coins: START_COINS,
-  suitcases: ['purple'],
-  suitcase: 'purple',
-  hats: [],
-  hat: null,
-  passes: [],
-  visited: [],
-  dest: 0,
-  flights: 0,
+  families: [],
+  goldens: 0,
+  adoptions: 0,
+  worlds: [],
+  moments: [],
+  outfit: '',
+  wardrobe: [],
+  mannersBest: 0,
+  milestones: [],
+  parented: 0,
   timed: {},
   dailyLocal: { day: 0, last: -1, claimed: [] },
 })
@@ -42,6 +47,7 @@ let onSave = () => {
 const save = () => onSave()
 
 const isList = (v) => Array.isArray(v) && v.every((x) => typeof x === 'string')
+const count = (v, d) => (Number.isInteger(v) && v > 0 ? v : d)
 
 export const store = {
   data,
@@ -60,10 +66,8 @@ export const store = {
   setSaveHook(fn) {
     onSave = fn
   },
-  // from: optional world position the coins fly from (HUD animates them). Earned coins are doubled
-  // for VIP; `raw` skips that (Daily Reward amounts, refunds).
-  addCoins(n, from = null, raw = false) {
-    if (!raw && n > 0 && store.has('vip')) n *= 2
+  // from: optional world position the coins fly from (the HUD animates them).
+  addCoins(n, from = null) {
     data.coins += n
     save()
     emit({ type: 'coins', delta: n, from })
@@ -90,56 +94,57 @@ export const store = {
     emit({ type: 'set', key, value })
   },
 
-  // --- Passes, jobs and timed rewards -----------------------------------------------------------
-  // Seconds left on a timed reward (0 = none / ended).
+  // --- Timed rewards (none yet: kept for event boosts) ------------------------------------------------
   timeLeft(id) {
     const at = data.timed[id]
     return at ? Math.max(0, (at - clock()) / 1000) : 0
   },
-  // Owned for good (a pass or a job hat) or running as a timed reward.
   has(id) {
-    return data.passes.includes(id) || data.hats.includes(id) || store.timeLeft(id) > 0
+    return store.timeLeft(id) > 0
   },
-  ownsForGood(id) {
-    return data.passes.includes(id) || data.hats.includes(id)
-  },
-  // A timed reward for `minutes` (stacks onto one that is still running).
   grantTimed(id, minutes) {
     const from = Math.max(clock(), data.timed[id] ?? 0)
     data.timed[id] = from + minutes * 60_000
     save()
     emit({ type: 'timed', id })
   },
-  // Drops ended timed rewards (and takes off a hat that was only a free shift). Returns the ids.
-  expire() {
-    const gone = []
-    for (const id of Object.keys(data.timed)) {
-      if (store.timeLeft(id) > 0) continue
-      delete data.timed[id]
-      gone.push(id)
-    }
-    if (!gone.length) return gone
-    if (data.hat && !store.has(data.hat)) data.hat = null
+
+  // --- Get Adopted -------------------------------------------------------------------------------------
+  // Adopted by family `id`; true the first time (a NEW collection entry).
+  adopt(id) {
+    data.adoptions++
+    const isNew = !data.families.includes(id)
+    if (isNew) data.families.push(id)
     save()
-    for (const id of gone) emit({ type: 'expired', id })
-    return gone
+    emit({ type: 'families', id, isNew })
+    return isNew
   },
-  // A flight landed at its destination (the Flights Taken leaderboard).
-  addFlight() {
-    data.flights++
+  // A family world reached; true the first time.
+  visitWorld(id) {
+    if (data.worlds.includes(id)) return false
+    data.worlds.push(id)
     save()
-    emit({ type: 'flights', n: data.flights })
-  },
-  visit(code) {
-    if (data.visited.includes(code)) return false
-    data.visited.push(code)
-    save()
-    emit({ type: 'visited', code })
     return true
   },
+  hasMoment(fam, id) {
+    return data.moments.includes(`${fam}-${id}`)
+  },
+  // A family moment (dinner / story / photo); true the first time for that family.
+  addMoment(fam, id) {
+    const key = `${fam}-${id}`
+    if (data.moments.includes(key)) return false
+    data.moments.push(key)
+    save()
+    emit({ type: 'moment', key })
+    return true
+  },
+  addGolden() {
+    data.goldens++
+    save()
+    emit({ type: 'goldens', n: data.goldens })
+  },
 
-  // --- Offline Daily Reward calendar (net.js uses the server's when it can) -------------------------
-  // The same rules as the backend's daily.ts, on this device's calendar days.
+  // --- Offline Daily Reward calendar (the same rules as the backend's daily.ts) ---------------------
   localDaily() {
     const d = data.dailyLocal
     const today = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60_000) / DAY_MS)
@@ -163,18 +168,20 @@ export const store = {
     return true
   },
 
-  // --- Save shape -----------------------------------------------------------------------------
+  // --- Save shape -----------------------------------------------------------------------------------
   snapshot() {
     return {
       coins: Math.floor(data.coins),
-      suitcases: [...data.suitcases],
-      suitcase: data.suitcase,
-      hats: [...data.hats],
-      hat: data.hat ?? '',
-      passes: [...data.passes],
-      visited: [...data.visited],
-      dest: data.dest,
-      flights: data.flights,
+      families: [...data.families],
+      goldens: data.goldens,
+      adoptions: data.adoptions,
+      worlds: [...data.worlds],
+      moments: [...data.moments],
+      outfit: data.outfit,
+      wardrobe: [...data.wardrobe],
+      mannersBest: data.mannersBest,
+      milestones: [...data.milestones],
+      parented: data.parented,
       timed: { ...data.timed },
       dailyLocal: { ...data.dailyLocal, claimed: [...data.dailyLocal.claimed] },
     }
@@ -184,18 +191,19 @@ export const store = {
     const d = defaults()
     const src = doc && typeof doc === 'object' ? doc : {}
     data.coins = Number.isFinite(src.coins) ? src.coins : d.coins
-    data.suitcases = isList(src.suitcases) && src.suitcases.length ? [...src.suitcases] : d.suitcases
-    data.suitcase = data.suitcases.includes(src.suitcase) ? src.suitcase : data.suitcases[0]
-    data.hats = isList(src.hats) ? [...src.hats] : d.hats
-    data.passes = isList(src.passes) ? [...src.passes] : d.passes
-    data.visited = isList(src.visited) ? [...src.visited] : d.visited
-    data.dest = Number.isInteger(src.dest) ? src.dest : d.dest
-    data.flights = Number.isInteger(src.flights) && src.flights > 0 ? src.flights : d.flights
+    data.families = isList(src.families) ? [...src.families] : d.families
+    data.goldens = count(src.goldens, d.goldens)
+    data.adoptions = count(src.adoptions, d.adoptions)
+    data.worlds = isList(src.worlds) ? [...src.worlds] : d.worlds
+    data.moments = isList(src.moments) ? [...src.moments] : d.moments
+    data.outfit = typeof src.outfit === 'string' && /^o-[A-Za-z0-9]{1,12}$/.test(src.outfit) ? src.outfit : d.outfit
+    data.wardrobe = isList(src.wardrobe) ? [...src.wardrobe] : d.wardrobe
+    data.mannersBest = Number.isInteger(src.mannersBest) ? Math.max(0, Math.min(4, src.mannersBest)) : d.mannersBest
+    data.milestones = isList(src.milestones) ? [...src.milestones] : d.milestones
+    data.parented = count(src.parented, d.parented)
     data.timed = src.timed && typeof src.timed === 'object' ? { ...src.timed } : {}
     const dl = src.dailyLocal
     data.dailyLocal = dl && Number.isInteger(dl.day) && Array.isArray(dl.claimed) ? { day: dl.day, last: dl.last ?? -1, claimed: [...dl.claimed] } : d.dailyLocal
-    data.hat = typeof src.hat === 'string' && src.hat ? src.hat : null
-    if (data.hat && !store.has(data.hat)) data.hat = null
     emit({ type: 'hydrate' })
     emit({ type: 'coins', delta: 0 })
   },
@@ -219,7 +227,4 @@ export const store = {
 
 // The browser save loads at once (net.js swaps in the server's when it answers).
 const local = store.localLoad()
-if (local) {
-  // Old saves (daily: { last, streak }) simply start the new calendar.
-  store.hydrate(local)
-}
+if (local) store.hydrate(local)

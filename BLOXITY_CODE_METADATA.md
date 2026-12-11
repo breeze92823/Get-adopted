@@ -1,22 +1,17 @@
 ---
-canDie: true
+canDie: false
 hasScore: true
-rewards: true
+rewards: false
 clientDir: .
 buildCommand: npm run build
 distDir: dist
 ---
 
-# Don't Miss Your Flight — Bloxity integration notes
+# Get Adopted! — Bloxity integration notes
 
-- **canDie**: yes. The "Kill All" troll knocks every player out; the knockout shows Boxity's death
-  screen and the player gets up when its countdown allows (`bloxity.deathScreen()`, `trolls.js`).
-- **hasScore**: yes. Leaderboards `flights` (Flights Taken), `destinations` (Places Visited) and
-  `coins` (Richest Travellers) are declared by the client (`LEADERBOARDS` in `src/config.js`) and
-  submitted by the game server for verified accounts (`../Dont-miss-your-flight-backend/src/bloxity.ts`).
-- **rewards**: yes. The Shop offers a rewarded ad for coins (`ADS.reward`); the game server verifies
-  the reward token with Bloxity before the coins are granted.
-- **Room size**: not set in the deploy (Bloxity's default seatCap of 50); the room's maxClients is the
-  same 50 (`ROOM_MAX_CLIENTS` in the backend). Hosted on Bloxity Legion through the matchmaker (`Legion.SDK.net.resolveEndpoint`), so party play and Play with friends work.
-- Every player in a room is drawn as a fellow passenger; only staff are bots.
+- **canDie**: no. Nobody gets knocked out; there is no death screen.
+- **hasScore**: yes. Leaderboards `adoptions` (Times Adopted), `families` (Families Collected) and `coins` (Richest Kids) are declared by the client (`LEADERBOARDS` in `src/config.js`) and submitted by the game server for verified accounts (`../Get-adopted-backend/src/bloxity.ts`).
+- **rewards**: no rewarded ads in the game right now (the plumbing is kept in bloxity.js / the backend for later).
+- **Room size**: Bloxity's default seatCap of 50 = the room's maxClients (`ROOM_MAX_CLIENTS` in the backend). Hosted on Bloxity Legion through the matchmaker, so party play and Play with friends work.
+- Every player in a room is one of the kids (or a visiting parent); the staff and the families are each client's own NPCs.
 - No Gems: nothing in the game is bought with premium currency. Everything costs in-game coins.

@@ -1,4 +1,4 @@
-// The crowd: every NPC passenger and desk agent drawn with shared InstancedMeshes
+// The crowd: every NPC (the Home's staff, the families) drawn with shared InstancedMeshes
 // (one per body part, ~12 draw calls for all of them). Each NPC owns a fixed
 // instance slot; the pose (walk cycle, idle, typing, waving, scared, knocked
 // out, pulling a suitcase) is computed here every frame as plain matrices.
@@ -25,7 +25,7 @@ import {
   Vector3,
 } from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { bubbleCanvas, drawBubble, drawName, nameCanvas } from './airport/paint.js'
+import { bubbleCanvas, drawBubble, drawName, nameCanvas } from './bubbles.js'
 import { lathe, nonIndexed, rbox } from './detail.js'
 
 const SKINS = ['#f3c99c', '#e0a979', '#c58a5c', '#8d5a3b', '#5e3b26', '#f6d6b8', '#ffcc99']
@@ -841,13 +841,14 @@ export function createCrowd(scene, max = 64) {
       b.until -= dt
       b.pop = Math.min(1, b.pop + dt * 6)
       const s = b.pop < 1 ? 0.6 + Math.sin(b.pop * Math.PI * 0.75) * 0.5 : 1
-      b.sp.visible = true
-      b.sp.position.set(b.who.x, (b.who.y ?? 0) + 2.45, b.who.z)
+      b.sp.position.set(b.who.x, (b.who.y ?? 0) + 2.45 * (b.who.k ?? 1), b.who.z)
+      // right next to the camera a bubble would fill the screen
+      b.sp.visible = b.sp.position.distanceToSquared(camera.position) > 9
       b.sp.scale.set(4 * s, 0.5 * s, 1)
       b.sp.material.opacity = Math.min(1, b.until * 3)
     }
 
-    // Name tags for the closest few passengers only.
+    // Name tags for the closest few NPCs only.
     near.length = 0
     for (const n of npcs) {
       if (n.mode === 'type') continue

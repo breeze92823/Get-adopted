@@ -1,5 +1,5 @@
-// Colyseus link to ../Dont-miss-your-flight-backend (room "world"). Never throws and never blocks
-// play: without a server the game runs on the browser save and you are the only passenger.
+// Colyseus link to ../Get-adopted-backend (room "world"). Never throws and never blocks play: without a
+// server the game runs on the browser save and decides its own rounds (stages.js).
 //
 // Identity: a signed-in player sends their Bloxity game token (Legion.SDK.auth.getToken()); the
 // server verifies it with Bloxity and only then loads / saves that account. Guests (and local dev
@@ -9,21 +9,15 @@
 // saved doc -> store.hydrate), `noProgress` (new account, guest or no database: keep the current
 // state and save it) or `serverError` (the save could not be read: never overwrite it). From then on
 // store.snapshot() goes up as `saveProgress` whenever it changed (at most every NET.saveEvery s, and
-// when the tab hides). Guests, and everyone while the server has not answered, keep the browser
-// save (localStorage) instead.
+// when the tab hides). Guests, and everyone while the server has not answered, keep the browser save.
 //
-// Fellow passengers: everyone in the room is on the roster (room.state.players, drawn by remote.js).
-// This client keeps its own entry current: `pose` ~10/s, `trip` (zone / line / held spot / what you
-// carry) and `setAvatar` when they change, `emote` when you play one (sendPresence each frame).
+// The other kids: everyone in the room is on the roster (room.state.players, drawn by remote.js).
+// This client keeps its own entry current: `pose` ~10/s, `trip` (zone / family world / round stage /
+// outfit / parent mode) and `setAvatar` when they change, `emote` when you play one (sendPresence).
+// `alive` beats + `active` (player input) let the server mark players away / idle.
 //
-// Lines: the server keeps their order and hands out the desks / lanes / mats / scanner (wantLine,
-// myTicket, skipLineOnServer, callMe, claimSpot); `active` reports player input so an idle player is
-// passed over instead of holding everyone up.
-//
-// Daily Reward: server-authoritative for signed-in players (`daily` / `claimDaily` -> `dailyResult`,
-// on the server's UTC days); guests and offline players use the store's local calendar.
-// Trolls: `sendTroll(id, text)` relays to everyone else; theirs arrive through `onTrolled`.
-// Rewarded ads: `claimAdReward(token)` -> the server verifies the token with Bloxity -> { ok, coins }.
+// A round's server-decided moments (golden pancake, name call, the family, parent offers) go through
+// sendHome / onHome (backend adoption.ts). Daily Reward + rewarded ads are kept for later use.
 import { Client } from '@colyseus/sdk'
 import { DEV_MODE, NET, REMOTE, SERVER_URL } from './config.js'
 import { store } from './store.js'
@@ -44,7 +38,7 @@ function storedId(key, make) {
 const rand = () => Math.random().toString(36).slice(2, 8)
 const GUEST = storedId('dmyf.guest', () => `guest-${rand()}`)
 // Dev mode (no SDK) plays as a per-browser dev id, so a local server with Mongo keeps its save.
-// `?dev=<name>` picks another dev player (two tabs of one browser as two passengers).
+// `?dev=<name>` picks another dev player (two tabs of one browser as two kids).
 const devParam = DEV_MODE ? new URLSearchParams(location.search).get('dev')?.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20) : ''
 const DEV = DEV_MODE ? (devParam ? `dev-${devParam}` : storedId('dmyf.dev', () => `dev-${rand()}`)) : ''
 
@@ -151,15 +145,17 @@ export function refreshDaily() {
 // The server checks the reward token with Bloxity: { ok, coins?, reason? }. Offline: { ok: false, reason: 'offline' }.
 export const claimAdReward = (rewardToken) => request('adReward', { rewardToken }, 'adRewardResult', false)
 
-// --- Trolls ------------------------------------------------------------------------------
-let onTroll = () => {}
-export const onTrolled = (fn) => (onTroll = fn)
-export const sendTroll = (id, text = '') => net.connected && send('troll', { id, text })
-// On board, passenger to passenger (backend WorldRoom `cabin`): kind report | reportOk | serve | tip.
-let onCabinMsg = () => {}
-export const onCabin = (fn) => (onCabinMsg = fn)
-export const sendCabin = (to, kind, item = '') => net.connected && !!to && (send('cabin', { to, kind, item }), true)
 export const mySession = () => net.room?.sessionId ?? ''
+
+// --- Get Adopted (backend adoption.ts) ------------------------------------------------------------
+// Client -> server: newDay, breakfast, manners, clue, playroom, onStage, adoptRequest, adoptReply.
+// Server -> client: pancake { golden }, goldenFound { sid, name }, nameCalled { sid, name, by? },
+// adopted { sid, name, family, golden, by?, bySid? }, adoptOffer { from, name, family }, adoptResult.
+// Without a server the game decides these locally (stages.js).
+let onHomeMsg = () => {}
+export const onHome = (fn) => (onHomeMsg = fn)
+export const sendHome = (type, payload = {}) => (net.connected ? (send(type, payload), true) : false)
+export const homeOnline = () => net.connected
 
 // --- Presence (this client's roster entry) ------------------------------------------------------
 // main.js hands over what to report: () => { pose: {x,y,z,yaw,speed,grounded,anim}, trip: {...} }.
@@ -222,56 +218,8 @@ export function sendPresence(dt) {
     }
   }
 }
-// --- Lines (server-ordered, backend lines.ts) ----------------------------------------------------
-// Online, the server keeps every shared line's order (a ticket per passenger, join order) and hands
-// out the spots at the ends (desk / lane / scanner) and the search mats one at a time. Offline the
-// game runs its own lines (queue.js, security.js, boarding.js fall back to the local order).
 const me = () => net.room?.state?.players?.get?.(net.room.sessionId) ?? null
-// (Only a server that syncs `ticket` runs the lines: an older one leaves them to this client.)
-export const linesOnServer = () => net.connected && typeof me()?.ticket === 'number'
-let skipped = null // { kind, until }: a Skip Line the server may not have applied yet
-let calling = 0 // callMe requests in flight: no line reconcile meanwhile (the answer moves you on)
-let wantSent = { kind: null, at: -1e9 }
-// Each frame (main): the line this client stands in ('' = none). Keeps the server's line in step.
-export function wantLine(kind) {
-  if (!linesOnServer() || calling) return
-  if ((me().line || '') === kind) return
-  const now = performance.now()
-  if (wantSent.kind === kind && now - wantSent.at < 1000) return
-  wantSent = { kind, at: now }
-  send(kind ? 'joinLine' : 'leaveLine', kind ? { kind } : {})
-}
-// This client's ticket in `kind` (Infinity = none yet: behind every real passenger).
-export function myTicket(kind) {
-  if (skipped?.kind === kind && performance.now() < skipped.until) return -Infinity
-  const p = me()
-  return p && p.line === kind && p.ticket ? p.ticket : Infinity
-}
-export function skipLineOnServer(kind) {
-  if (!linesOnServer()) return
-  if ((me().line || '') !== kind) {
-    send('joinLine', { kind })
-    wantSent = { kind, at: performance.now() }
-  }
-  skipped = { kind, until: performance.now() + 1500 }
-  send('skipLine', { kind })
-}
-// Is it this client's turn in `kind`? Resolves to the spot key the server sends you to, or ''.
-export async function callMe(kind, keys) {
-  calling++
-  try {
-    const r = await request('callMe', { kind, keys }, 'called', false)
-    return r?.kind === kind && typeof r.key === 'string' ? r.key : ''
-  } finally {
-    calling--
-  }
-}
-// A free spot outside a line (search mats): resolves to the key handed to you, or ''.
-export async function claimSpot(keys) {
-  const r = await request('claimSpot', { keys }, 'spot', false)
-  return typeof r?.key === 'string' ? r.key : ''
-}
-// No input for a while (server `idle`): the others pass you over in lines.
+// No input for a while (server `idle`).
 export const meIdle = () => !!me()?.idle
 
 // Player input (keys, mouse, touch) goes up as `active` every REMOTE.activeEvery s while it happens.
@@ -333,14 +281,7 @@ function attach(room) {
     waiting.dailyResult?.(r)
   })
   room.onMessage('adRewardResult', (r) => waiting.adRewardResult?.(r))
-  room.onMessage('called', (r) => waiting.called?.(r))
-  room.onMessage('spot', (r) => waiting.spot?.(r))
-  room.onMessage('cabin', (m) => {
-    if (m && typeof m.from === 'string' && typeof m.kind === 'string') onCabinMsg({ from: m.from, name: String(m.name || 'Someone').slice(0, 32), kind: m.kind, item: typeof m.item === 'string' ? m.item : '' })
-  })
-  room.onMessage('trolled', (m) => {
-    if (typeof m?.id === 'string') onTroll({ id: m.id, from: String(m.from || 'Someone').slice(0, 32), text: String(m.text || '') })
-  })
+  for (const k of ['pancake', 'goldenFound', 'nameCalled', 'adopted', 'adoptOffer', 'adoptResult']) room.onMessage(k, (m) => onHomeMsg(k, m && typeof m === 'object' ? m : {}))
   room.onLeave(() => {
     if (net.room !== room) return
     net.room = null
@@ -349,7 +290,6 @@ function attach(room) {
     net.daily = null
     sentPresence.pose = sentPresence.trip = ''
     sentPresence.avatar = null
-    wantSent = { kind: null, at: -1e9 }
     activeAt = -1e9
     updateRoom('')
     changed('daily')

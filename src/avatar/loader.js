@@ -19,7 +19,7 @@ import {
   SRGBColorSpace,
   TextureLoader,
 } from 'three'
-import { MATERIAL_PBR, PLAYER_DIMS, PROPORTIONS, RIG, RIG_HEIGHT, clamp } from '../config.js'
+import { CHILD_LOOK, MATERIAL_PBR, PLAYER_DIMS, PROPORTIONS, RIG, RIG_HEIGHT, clamp } from '../config.js'
 import { AVATAR_SLOTS, assetUrl, composedSkinUrl, describeItem, isEquipped, itemUrls, partUrl, skinUrl } from './cdn.js'
 
 const HAT_LIFT = 0.8
@@ -245,11 +245,19 @@ function prop(proportions, key) {
 // to call repeatedly (e.g. from onProportionsChanged) since it only mutates
 // existing node transforms, no reload needed. A null `proportions` resets to
 // the defaults.
-export function applyProportions(root, proportions) {
+//
+// On top of the SDK proportions every character gets the child look
+// (CHILD_LOOK: short legs, small torso, big head) unless `grownUp` (parent
+// mode). Both are remembered on root.userData so setGrownUp() and later
+// proportion changes keep each other.
+export function applyProportions(root, proportions, grownUp = root?.userData.grownUp) {
   if (!root) return
+  root.userData.proportions = proportions ?? null
+  root.userData.grownUp = !!grownUp
   const n = root.nodes || {}
   const p = {}
   for (const key of Object.keys(PROPORTIONS)) p[key] = prop(proportions, key)
+  const kid = grownUp ? { legs: 1, torso: 1, head: 1, overall: 1 } : CHILD_LOOK
 
   if (n.ArmL_Offset) n.ArmL_Offset.position.x = RIG.armOffsetX * p.shoulderWidth
   if (n.ArmR_Offset) n.ArmR_Offset.position.x = -RIG.armOffsetX * p.shoulderWidth
@@ -257,13 +265,31 @@ export function applyProportions(root, proportions) {
   if (n.ArmR1) n.ArmR1.scale.y = p.armLength
   if (n.LegL_Offset) n.LegL_Offset.position.x = RIG.legOffsetX * p.legOffsetX
   if (n.LegR_Offset) n.LegR_Offset.position.x = -RIG.legOffsetX * p.legOffsetX
-  if (n.Spine1) n.Spine1.scale.x = p.torsoScaleX
+  if (n.LegL1) n.LegL1.scale.y = kid.legs
+  if (n.LegR1) n.LegR1.scale.y = kid.legs
+  // Shorter legs leave the feet in the air: lower the whole rig by what they lost.
+  if (n.Rig1) {
+    n.Rig1.userData.baseY ??= n.Rig1.position.y
+    n.Rig1.position.y = n.Rig1.userData.baseY - RIG.legLength * (1 - kid.legs)
+  }
+  // The torso shrinks uniformly (arms + head ride along as its children).
+  if (n.Spine1) n.Spine1.scale.set(p.torsoScaleX * kid.torso, kid.torso, kid.torso)
   if (n.Neck_Offset) n.Neck_Offset.position.y = RIG.neckOffsetY * p.neckHeight
-  if (n.Neck1) n.Neck1.scale.setScalar(p.headScale)
+  // The head undoes the torso's scale it inherits, then grows to the kid size.
+  if (n.Neck1) {
+    const h = p.headScale * kid.head
+    n.Neck1.scale.set(h / (p.torsoScaleX * kid.torso), h / kid.torso, h / kid.torso)
+  }
 
   // Rig units -> metres uniformly (must not distort), then the portal's
   // height proportion as a vertical stretch only — a taller character isn't
   // proportionally wider, just taller.
-  const unitScale = PLAYER_DIMS.height / RIG_HEIGHT
+  const unitScale = (PLAYER_DIMS.height / RIG_HEIGHT) * kid.overall
   root.scale.set(unitScale, unitScale * p.height, unitScale)
+}
+
+// Parent mode: the adult shape (true) or back to the kid shape (false),
+// keeping the character's SDK proportions.
+export function setGrownUp(root, grownUp) {
+  if (root) applyProportions(root, root.userData.proportions ?? null, !!grownUp)
 }

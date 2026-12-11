@@ -149,6 +149,7 @@ export function createLighting(scene, renderer, preset) {
   const lerp = (a, b, t) => a + (b - a) * t
   const mix = (key, out) => out.set(D[key]).lerp(c.set(N[key]), night)
 
+  let dimK = 1 // home/reveal.js: the house lights go down for the curtain
   function apply() {
     const t = night
     mix('zenith', skyMaterial.uniforms.top.value)
@@ -158,9 +159,9 @@ export function createLighting(scene, renderer, preset) {
     mix('sunColor', sun.color)
     mix('hemiSky', hemi.color)
     mix('hemiGround', hemi.groundColor)
-    sun.intensity = lerp(D.sunIntensity, N.sunIntensity, t)
-    hemi.intensity = lerp(D.hemiIntensity, N.hemiIntensity, t)
-    scene.environmentIntensity = lerp(D.envIntensity, N.envIntensity, t)
+    sun.intensity = lerp(D.sunIntensity, N.sunIntensity, t) * dimK
+    hemi.intensity = lerp(D.hemiIntensity, N.hemiIntensity, t) * (0.25 + dimK * 0.75)
+    scene.environmentIntensity = lerp(D.envIntensity, N.envIntensity, t) * (0.2 + dimK * 0.8)
     renderer.toneMappingExposure = lerp(D.exposure, N.exposure, t)
     stars.material.opacity = lerp(D.stars, N.stars, t)
     // Sun and moon are different directions: slerp-ish via normalised lerp of the two.
@@ -189,6 +190,12 @@ export function createLighting(scene, renderer, preset) {
       N = sky.night
       apply()
       bakeEnvironment(night)
+    },
+    // 0..1: house lights (1 = normal). Cheap: no environment re-bake.
+    setDim(k) {
+      if (Math.abs(k - dimK) < 0.002) return
+      dimK = k
+      apply()
     },
     toggleDayNight() {
       target = target === 1 ? 0 : 1
