@@ -14,7 +14,7 @@ import { sfx } from '../audio.js'
 import { MOMENTS, ROUND } from '../config.js'
 import { player, resetPlayer } from '../player.js'
 import { syncYawToPlayer } from '../camera.js'
-import { SIT } from '../seating.js'
+import { SIT, seatHip } from '../seating.js'
 
 const ease = (t) => t * t * (3 - 2 * t)
 const clamp01 = (t) => Math.max(0, Math.min(1, t))
@@ -104,7 +104,7 @@ export function createWorldPlay(ctx) {
     const s = st.w.spots.dinner
     const T = st.t
     const seat = s.seats[0]
-    ctx.pose.body = { x: seat.x, y: seat.y + 0.08 - 0.9, z: seat.z, yaw: seat.yaw, rx: 0 }
+    ctx.pose.body = { x: seat.x, y: seat.y + 0.08 - seatHip, z: seat.z, yaw: seat.yaw, rx: 0 }
     const biting = T > 2.2 && T < 5.4 && Math.sin(T * 5) > 0.3
     ctx.pose.overlay = biting ? EAT : SIT
     ctx.pose.weight = 1
@@ -157,7 +157,7 @@ export function createWorldPlay(ctx) {
     const k = ease(clamp01((T - 0.5) / 1.0))
     const theta = -(Math.PI / 2) * k
     const hipY = b.top + 0.17 - (1 - k) * 0.09
-    ctx.pose.body = { x: b.x, y: hipY - 0.9 * Math.cos(theta), z: b.z - 0.9 * Math.sin(theta) - 0.2, yaw: 0, rx: theta }
+    ctx.pose.body = { x: b.x, y: hipY - seatHip * Math.cos(theta), z: b.z - seatHip * Math.sin(theta) - 0.2, yaw: 0, rx: theta }
     ctx.pose.overlay = SIT
     ctx.pose.weight = 1 - k
     members().forEach((m, i) => {

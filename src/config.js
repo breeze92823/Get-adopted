@@ -380,10 +380,13 @@ export const ROUND = {
   // Offline only (the server decides online): seconds in the playroom before your name is called.
   callAfter: [24, 42],
   // Rewards (coins).
-  coins: { wake: 5, breakfast: 25, golden: 150, playroomTick: 2, bounceCombo: 10, ducky: 30, pitDive: 8, slide: 4, tower: 15, adopted: 60, newFamily: 120, arrive: 40, moment: 35, momentRepeat: 5, treasure: 20, makeover: 15, mannersStar: 10, mannersPerfect: 40 },
+  coins: { wake: 5, breakfast: 25, golden: 150, playroomTick: 2, bounceCombo: 10, ducky: 30, pitDive: 8, slide: 4, tower: 15, adopted: 60, newFamily: 120, arrive: 40, moment: 35, momentRepeat: 5, treasure: 20, makeover: 15, mannersStar: 10, mannersPerfect: 40, perfectBite: 2, perfectPlate: 20 },
   goldenChance: 1 / 30, // offline roll; the server's is GOLDEN_CHANCE (backend constants.ts)
   pancakes: 3, // stacked on your plate; the golden one (if any) is the bottom one
   bitesPerPancake: 3,
+  // eating to the beat (the music's quarter notes): a tap this close to a beat (s) is PERFECT / GOOD;
+  // either keeps the combo going. Taps off the beat still eat (nobody gets stuck), they just break it.
+  eatBeat: { perfect: 0.09, good: 0.17, milestones: [3, 5, 7, 9] },
 }
 
 export const RARITY = {

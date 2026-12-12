@@ -229,7 +229,7 @@ export function createHomeHud() {
       act.classList.remove('show')
       return
     }
-    act.innerHTML = `<span class="i">${a.icon ?? ''}</span><span class="t">${esc(a.text)}</span><kbd>E</kbd>`
+    act.innerHTML = `<i class="ga-ring"></i><span class="i">${a.icon ?? ''}</span><span class="t">${esc(a.text)}</span><kbd>E</kbd>`
     act.style.setProperty('--c', a.color ?? '#ff5f8f')
     act.classList.remove('show')
     void act.offsetWidth
@@ -281,8 +281,44 @@ export function createHomeHud() {
   const box = el('div', 'ga-letterbox', '<i></i><i></i>')
   const fadeEl = el('div', 'ga-fade')
   const lids = el('div', 'ga-lids', '<i class="t"></i><i class="b"></i>')
-  const meterEl = el('div', 'ga-meter', '<span></span><div><i></i></div>')
+  const meterEl = el('div', 'ga-meter', '<b class="ga-judge"></b><span></span><em class="ga-combo"></em><div><i></i></div>')
   root.append(flashEl, box, fadeEl, lids, meterEl)
+  const judgeEl = meterEl.querySelector('.ga-judge')
+  const comboEl = meterEl.querySelector('.ga-combo')
+  // Rhythm (eating): a ring shrinks onto the action button and lands on every beat. p = 0 on the beat,
+  // rising to 1 at the next one; null = off.
+  let beatOn = false
+  function beat(p) {
+    if (p == null) {
+      if (beatOn) act.classList.remove('beat')
+      beatOn = false
+      return
+    }
+    if (!beatOn) act.classList.add('beat')
+    beatOn = true
+    act.style.setProperty('--bp', p.toFixed(3))
+  }
+  // A judgement over the meter: PERFECT! / GOOD! / YUMMY x5!
+  function judge(text, kind = '') {
+    judgeEl.textContent = text
+    judgeEl.className = `ga-judge ${kind}`
+    void judgeEl.offsetWidth
+    judgeEl.classList.add('show')
+  }
+  let comboShown = 0
+  function combo(n) {
+    if (n === comboShown) return
+    const up = n > comboShown
+    comboShown = n
+    comboEl.textContent = n >= 2 ? `🔥 x${n}` : ''
+    comboEl.classList.toggle('on', n >= 2)
+    comboEl.style.setProperty('--heat', String(Math.min(1, n / 9)))
+    if (up && n >= 2) {
+      comboEl.classList.remove('pop')
+      void comboEl.offsetWidth
+      comboEl.classList.add('pop')
+    }
+  }
   function flash(color = '#ffffff', dur = 0.5, peak = 0.85) {
     flashEl.style.background = color
     flashEl.animate([{ opacity: peak }, { opacity: 0 }], { duration: dur * 1000, easing: 'ease-out' })
@@ -361,6 +397,9 @@ export function createHomeHud() {
       lids.classList.toggle('on', k < 0.999)
     },
     meter,
+    beat,
+    judge,
+    combo,
     revealCard,
   }
 }

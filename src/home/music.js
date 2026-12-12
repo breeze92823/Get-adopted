@@ -54,6 +54,14 @@ export function createMusic() {
   let running = false
   let room = ''
   let theme = THEMES.home
+  // The beat clock: every pair of swung 16ths sums to exactly two 16ths, so quarter notes sit on a
+  // straight grid from the last (re)sync: beat n at anchorAt + (n - anchorStep) * sixteenth.
+  let anchorAt = 0
+  let anchorStep = 0
+  // Energy 0..1 (an eating combo): drums / shaker / bells / bass come up and the music box doubles up.
+  let energy = 0
+  const BOOST = { drums: 0.4, shaker: 0.35, bells: 0.3, bass: 0.25, box: 0.2 }
+  const t0 = performance.now()
 
   function start() {
     kit = audioKit()
@@ -68,6 +76,8 @@ export function createMusic() {
     }
     running = true
     nextAt = ctx.currentTime + 0.1
+    anchorAt = nextAt
+    anchorStep = step
     setMix(mix, 0.5)
   }
   onAudioUnlocked(start)
@@ -77,7 +87,7 @@ export function createMusic() {
     if (!gains) return
     const m = MUSIC.mixes[name] ?? MUSIC.mixes.dorm
     const t = kit.ctx.currentTime
-    for (const s of STEMS) gains[s].gain.setTargetAtTime(m[s] ?? 0, t, glide / 3)
+    for (const s of STEMS) gains[s].gain.setTargetAtTime(Math.min(1, (m[s] ?? 0) + (BOOST[s] ?? 0) * energy), t, glide / 3)
   }
 
   // --- One 16th note --------------------------------------------------------------------------------
@@ -104,7 +114,12 @@ export function createMusic() {
       if (theme.box === 'pluck') tone(gains.box, at, 0.22, { type: 'sawtooth', f: hz(m), peak: 0.035, a: 0.002 })
       else if (theme.box === 'sine') tone(gains.box, at, 0.7, { type: 'sine', f: hz(m), peak: 0.06, a: 0.02, vib: 6, vibRate: 5 })
       else bell(gains.box, at, hz(m), 0.6, 0.05)
+    } else if (energy > 0.45) {
+      // on a hot streak the music box sparkles on the in-between 16ths too
+      bell(gains.box, at, hz(chord.notes[(stepInBar >> 1) % 3] + 24), 0.35, 0.03 * energy)
     }
+    // ...and a clap on every beat
+    if (energy > 0.7 && stepInBar % 4 === 0 && stepInBar % 8) noise('white', gains.drums, at, 0.1, { f: 1500, q: 0.8, peak: 0.18, a: 0.002 })
     // Bass: root on 1 and the "and" of 2, fifth on 3, bouncy.
     if (stepInBar === 0 || stepInBar === 6 || stepInBar === 8 || stepInBar === 14) {
       const m = stepInBar === 8 ? chord.root + 7 : chord.root
@@ -155,11 +170,37 @@ export function createMusic() {
     setRoom(r) {
       room = r
     },
+    // Where we are in the current beat, 0 (on it) .. 1 (the next one), as heard (output latency taken
+    // off), plus the beat length in seconds. Without running audio (muted / not unlocked yet) a plain
+    // clock at the same tempo keeps the eating rhythm going.
+    beat() {
+      const len = 60 / MUSIC.bpm
+      if (running && kit.live()) {
+        const c = kit.ctx
+        const heard = c.currentTime - (c.outputLatency || c.baseLatency || 0)
+        const b = ((heard - anchorAt) / (len / 4) + anchorStep) / 4
+        return { phase: b - Math.floor(b), len }
+      }
+      const b = (performance.now() - t0) / 1000 / len
+      return { phase: b - Math.floor(b), len }
+    },
+    setEnergy(k) {
+      const e = Math.max(0, Math.min(1, k))
+      if (Math.abs(e - energy) < 0.01) return
+      energy = e
+      setMix(mix, 0.6)
+    },
     update(dt) {
       if (!running || !kit.live()) return
       const sixteenth = 60 / MUSIC.bpm / 4
       const now = kit.ctx.currentTime
-      if (nextAt < now - 0.5) nextAt = now + 0.05 // the tab slept: don't burst-play the backlog
+      if (nextAt < now - 0.5) {
+        // the tab slept: don't burst-play the backlog (and re-anchor the beat clock on a beat)
+        while (step % 4) step++
+        nextAt = now + 0.05
+        anchorAt = nextAt
+        anchorStep = step
+      }
       while (nextAt < now + 0.25) {
         try {
           play(nextAt, step)

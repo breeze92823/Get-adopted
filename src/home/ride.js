@@ -15,7 +15,7 @@ import { sfx, setMusicLevel } from '../audio.js'
 import { FAMILIES, HOME, RIDE, ROUND, TIME_OF_DAY } from '../config.js'
 import { player, resetPlayer } from '../player.js'
 import { syncYawToPlayer } from '../camera.js'
-import { SIT } from '../seating.js'
+import { SIT, seatHip } from '../seating.js'
 import { makeVehicle } from './vehicles.js'
 import { buildWorld, skyFor, worldOf } from './worlds.js'
 
@@ -147,7 +147,7 @@ export function createRide(ctx) {
 
   function seatEveryone() {
     seatWorld(0, tmp)
-    ctx.pose.body = { x: tmp.x, y: tmp.y + 0.08 - 0.9, z: tmp.z, yaw: vehicle.root.rotation.y, rx: 0 }
+    ctx.pose.body = { x: tmp.x, y: tmp.y + 0.08 - seatHip, z: tmp.z, yaw: vehicle.root.rotation.y, rx: 0 }
     ctx.pose.overlay = { ...SIT, ArmL1: { x: -2.6, z: 0.5 }, ArmR1: { x: -2.6, z: -0.5 } }
     ctx.pose.weight = 1
     player.renderPosition.x = tmp.x
@@ -233,7 +233,7 @@ export function createRide(ctx) {
       const sx = player.position.x
       const sz = player.position.z
       const e = ease(k)
-      ctx.pose.body = { x: sx + (tmp.x - sx) * e, y: (tmp.y + 0.08 - 0.9) * e + Math.sin(k * Math.PI) * 1.4, z: sz + (tmp.z - sz) * e, yaw: vehicle.root.rotation.y, rx: 0 }
+      ctx.pose.body = { x: sx + (tmp.x - sx) * e, y: (tmp.y + 0.08 - seatHip) * e + Math.sin(k * Math.PI) * 1.4, z: sz + (tmp.z - sz) * e, yaw: vehicle.root.rotation.y, rx: 0 }
       ctx.pose.overlay = SIT
       ctx.pose.weight = e
       members().forEach((m, i) => {
@@ -335,7 +335,7 @@ export function createRide(ctx) {
       const tx = dest.x + side.x * 4.5
       const tz = dest.z + side.z * 4.5
       const e = ease(k)
-      ctx.pose.body = { x: tmp.x + (tx - tmp.x) * e, y: (tmp.y + 0.08 - 0.9) * (1 - e) + Math.sin(k * Math.PI) * 1.5, z: tmp.z + (tz - tmp.z) * e, yaw: dest.yaw, rx: 0 }
+      ctx.pose.body = { x: tmp.x + (tx - tmp.x) * e, y: (tmp.y + 0.08 - seatHip) * (1 - e) + Math.sin(k * Math.PI) * 1.5, z: tmp.z + (tz - tmp.z) * e, yaw: dest.yaw, rx: 0 }
       ctx.pose.overlay = SIT
       ctx.pose.weight = 1 - e
       members().forEach((m, i) => {

@@ -20,8 +20,14 @@ export const SIT = {
   ArmR2: { x: deg(-28) },
   Spine1: { x: deg(-4) },
 }
-// Hip height of the avatar above its feet (m): the seat point is the cushion top.
-const HIP = 0.9
+// Hip height of your avatar above its feet (m): the seat point is the cushion top. Measured from the
+// rig by main.js (setSeatHip) whenever the avatar, its Bloxity proportions or the kid / parent look
+// change: a kid's short legs put the hips far lower than an adult's 0.9, and a fixed value sank kids
+// into benches (head barely over the table). Everything that sits or lays the body uses it.
+export let seatHip = 0.9
+export function setSeatHip(h) {
+  if (h > 0.15 && h < 3) seatHip = h
+}
 
 export const seating = {
   seat: null, // { x, y, z, yaw } the cushion
@@ -86,7 +92,7 @@ export function seatRender() {
   if (!s) return false
   const r = player.renderPosition
   r.x = s.x
-  r.y = s.y + 0.08 - HIP
+  r.y = s.y + 0.08 - seatHip
   r.z = s.z
   player.facing = s.yaw
   return true

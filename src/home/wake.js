@@ -6,7 +6,7 @@
 import { CanvasTexture, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial, SRGBColorSpace, Vector3 } from 'three'
 import { rbox } from '../detail.js'
 import { sfx } from '../audio.js'
-import { SIT } from '../seating.js'
+import { SIT, seatHip } from '../seating.js'
 import { player, resetPlayer } from '../player.js'
 import { syncYawToPlayer } from '../camera.js'
 import { ROUND } from '../config.js'
@@ -14,7 +14,6 @@ import { ROUND } from '../config.js'
 const ease = (t) => t * t * (3 - 2 * t)
 const clamp01 = (t) => Math.max(0, Math.min(1, t))
 const STRETCH = { ArmL1: { x: -2.9, z: 0.3 }, ArmR1: { x: -2.9, z: -0.3 }, ArmL2: { x: -0.3 }, ArmR2: { x: -0.3 }, Spine1: { x: 0.15 }, Neck1: { x: 0.25 } }
-const HIP = 0.9
 const END = 7.6
 
 function zSprite() {
@@ -112,10 +111,10 @@ export function createWake(ctx) {
       const theta = -Math.PI / 2 + up * (Math.PI / 2)
       const hipY = B.top + 0.17 - up * 0.09
       const hipZ = -0.05
-      // origin = hip - Rx(theta)(0, HIP, 0) in the bed frame
+      // origin = hip - Rx(theta)(0, seatHip, 0) in the bed frame
       let ox = 0
-      let oy = hipY - HIP * Math.cos(theta)
-      let oz = hipZ - HIP * Math.sin(theta)
+      let oy = hipY - seatHip * Math.cos(theta)
+      let oz = hipZ - seatHip * Math.sin(theta)
       let rx = theta
       let overlay = SIT
       let weight = up

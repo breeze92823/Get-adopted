@@ -192,6 +192,157 @@ export function registerHomeSounds() {
     bell(d, t + 0.45, 1568, 1.6, 0.25)
   })
 
+  // --- Eating: a bite is a little sequence (breakfast.js picks a fresh variant every time) ------------
+  R('forkTink', ({ now, out, tone, noise }, o) => {
+    // the fork touching the plate as it scoops
+    const t = now()
+    const d = out(o.vol ?? 0.18, o.pan)
+    const p = jit(0.06)
+    tone(d, t, 0.22, { f: 3150 * p, peak: 0.12, a: 0.001 })
+    tone(d, t, 0.16, { f: 4720 * p, peak: 0.05, a: 0.001 })
+    noise('white', d, t, 0.05, { type: 'highpass', f: 5000, peak: 0.2, a: 0.001 })
+  })
+  R('biteCrisp', ({ now, out, tone, noise }, o) => {
+    // the toasty edge: a cluster of tiny crunches + a soft thud of the jaw
+    const t = now()
+    const d = out(o.vol ?? 0.45, o.pan)
+    const p = (o.pitch ?? 1) * jit(0.07)
+    for (let i = 0; i < 6; i++) noise('white', d, t + i * 0.014 + Math.random() * 0.01, 0.025, { f: (2600 + Math.random() * 2600) * p, q: 2.5, peak: 0.55 - i * 0.05, a: 0.001 })
+    tone(d, t, 0.1, { f: 170 * p, f2: 80 * p, peak: 0.45, a: 0.002 })
+  })
+  R('biteSquish', ({ now, out, tone, noise }, o) => {
+    // a fluffy, syrupy middle: a wet squelch with a little wobble
+    const t = now()
+    const d = out(o.vol ?? 0.45, o.pan)
+    const p = (o.pitch ?? 1) * jit(0.08)
+    noise('pink', d, t, 0.2, { f: 1300 * p, f2: 320 * p, q: 3.5, peak: 0.9, a: 0.004 })
+    tone(d, t, 0.16, { type: 'sine', f: 300 * p, f2: 110 * p, peak: 0.35, a: 0.004, vib: 25, vibRate: 30 })
+  })
+  R('slurp', ({ now, out, tone, noise }, o) => {
+    // syrup sucked off the fork
+    const t = now()
+    const d = out(o.vol ?? 0.3, o.pan)
+    const p = (o.pitch ?? 1) * jit(0.08)
+    noise('pink', d, t, 0.28, { f: 500 * p, f2: 2600 * p, q: 7, peak: 0.9, a: 0.03 })
+    tone(d, t + 0.04, 0.22, { type: 'sine', f: 380 * p, f2: 900 * p, peak: 0.18, a: 0.02, vib: 30, vibRate: 26 })
+  })
+  R('chew', ({ now, out, tone, noise }, o) => {
+    // one muffled chomp (synced to the head nod)
+    const t = now()
+    const d = out(o.vol ?? 0.2, o.pan)
+    const p = (o.pitch ?? 1) * jit(0.12)
+    noise('brown', d, t, 0.08, { type: 'lowpass', f: 700 * p, peak: 0.9, a: 0.004 })
+    noise('pink', d, t + 0.01, 0.06, { f: 1100 * p, q: 4, peak: 0.25, a: 0.004 })
+    tone(d, t, 0.06, { f: 140 * p, f2: 90 * p, peak: 0.25, a: 0.003 })
+  })
+  R('mmm', ({ now, out, tone }, o) => {
+    // a happy hummed "mm-MMM!" in a kid's voice
+    const t = now()
+    const d = out(o.vol ?? 0.3, o.pan)
+    const p = (o.pitch ?? 1) * jit(0.05)
+    tone(d, t, 0.2, { type: 'triangle', f: 250 * p, f2: 280 * p, peak: 0.28, a: 0.03, curve: 'hold' })
+    tone(d, t + 0.2, 0.42, { type: 'triangle', f: 330 * p, f2: 245 * p, peak: 0.32, a: 0.03, vib: 7, vibRate: 6 })
+    tone(d, t + 0.2, 0.42, { type: 'sine', f: 660 * p, f2: 490 * p, peak: 0.08, a: 0.03, vib: 14, vibRate: 6 })
+  })
+  R('swallow', ({ now, out, tone }, o) => {
+    const t = now()
+    const d = out(o.vol ?? 0.3, o.pan)
+    const p = jit(0.06)
+    tone(d, t, 0.14, { type: 'sine', f: 420 * p, f2: 160 * p, peak: 0.5, a: 0.004 })
+    tone(d, t + 0.1, 0.1, { type: 'sine', f: 700 * p, f2: 380 * p, peak: 0.18, a: 0.004 })
+  })
+  R('crumbs', ({ now, out, noise }, o) => {
+    // crumbs pattering onto the tray
+    const t = now()
+    const d = out(o.vol ?? 0.16, o.pan)
+    const n = o.count ?? 5
+    for (let i = 0; i < n; i++) noise('white', d, t + Math.random() * 0.3, 0.018, { f: 3500 + Math.random() * 4000, q: 5, peak: 0.6 * Math.random() + 0.3, a: 0.001 })
+  })
+  R('cakeGone', ({ now, out, tone, bell }, o) => {
+    // a pancake finished: pop + a two-note sparkle that climbs per pancake
+    const t = now()
+    const d = out(o.vol ?? 0.35, o.pan)
+    const p = o.pitch ?? 1
+    tone(d, t, 0.12, { type: 'sine', f: 360 * p, f2: 1300 * p, peak: 0.45, a: 0.003 })
+    bell(d, t + 0.08, 1047 * p, 0.9, 0.18)
+    bell(d, t + 0.17, 1568 * p, 1.2, 0.2)
+    for (let i = 0; i < 4; i++) tone(d, t + 0.22 + i * 0.035, 0.18, { f: (2637 + i * 400) * p, peak: 0.06, a: 0.002 })
+  })
+  R('tummyPat', ({ now, out, tone, noise }, o) => {
+    const t = now()
+    const d = out(o.vol ?? 0.35, o.pan)
+    for (let i = 0; i < 2; i++) {
+      tone(d, t + i * 0.17, 0.14, { f: 105 * jit(0.05), f2: 60, peak: 0.6, a: 0.002 })
+      noise('pink', d, t + i * 0.17, 0.05, { type: 'lowpass', f: 900, peak: 0.3, a: 0.001 })
+    }
+  })
+  R('butterPlop', ({ now, out, tone, noise }, o) => {
+    const t = now()
+    const d = out(o.vol ?? 0.3, o.pan)
+    tone(d, t, 0.12, { f: 520 * jit(0.08), f2: 150, peak: 0.5, a: 0.002 })
+    noise('pink', d, t + 0.02, 0.08, { f: 900, q: 3, peak: 0.3, a: 0.002 })
+  })
+  R('syrupSnap', ({ now, out, tone }, o) => {
+    // the syrup string stretching then snapping, then a drip lands
+    const t = now()
+    const d = out(o.vol ?? 0.22, o.pan)
+    const p = jit(0.08)
+    tone(d, t, 0.08, { f: 900 * p, f2: 2000 * p, peak: 0.25, a: 0.002 })
+    tone(d, t + 0.26, 0.1, { f: 1500 * p, f2: 600 * p, peak: 0.2, a: 0.002 })
+  })
+
+  // --- Eating rhythm: perfect bites, combos, the plate bonus, a new best time -----------------------
+  R('perfect', ({ now, out, tone, bell }, o) => {
+    // a bright two-note chime + shimmer; o.pitch climbs with the combo (a scale, not a slide)
+    const t = now()
+    const d = out(o.vol ?? 0.3, o.pan)
+    const p = o.pitch ?? 1
+    bell(d, t, 1568 * p, 0.7, 0.2)
+    bell(d, t + 0.05, 2349 * p, 0.9, 0.16)
+    tone(d, t, 0.18, { type: 'triangle', f: 784 * p, f2: 1568 * p, peak: 0.12, a: 0.002 })
+    for (let i = 0; i < 3; i++) tone(d, t + 0.08 + i * 0.03, 0.15, { f: (3136 + i * 520) * p, peak: 0.04, a: 0.002 })
+  })
+  R('good', ({ now, out, bell }, o) => {
+    const t = now()
+    const d = out(o.vol ?? 0.22, o.pan)
+    bell(d, t, 1175 * (o.pitch ?? 1), 0.5, 0.15)
+  })
+  R('comboUp', ({ now, out, tone, bell }, o) => {
+    // a combo milestone: a quick rising major arpeggio with a whoosh-y swell
+    const t = now()
+    const d = out(o.vol ?? 0.32, o.pan)
+    const p = o.pitch ?? 1
+    ;[523, 659, 784, 1047, 1319].forEach((f, i) => bell(d, t + i * 0.05, f * p, 0.8, 0.16))
+    tone(d, t, 0.35, { type: 'sawtooth', f: 260 * p, f2: 1040 * p, peak: 0.04, a: 0.05 })
+  })
+  R('comboBreak', ({ now, out, tone }, o) => {
+    // a soft, friendly "aww" (never harsh: it's breakfast)
+    const t = now()
+    const d = out(o.vol ?? 0.2, o.pan)
+    tone(d, t, 0.18, { type: 'triangle', f: 660, f2: 520, peak: 0.25, a: 0.005 })
+    tone(d, t + 0.16, 0.3, { type: 'triangle', f: 520, f2: 392, peak: 0.22, a: 0.005, vib: 6, vibRate: 7 })
+  })
+  R('plateBonus', ({ now, out, tone, bell }, o) => {
+    // PERFECT PLATE: a fanfare
+    const t = now()
+    const d = out(o.vol ?? 0.4, o.pan)
+    const notes = [784, 988, 1175, 1568]
+    notes.forEach((f, i) => {
+      tone(d, t + i * 0.09, 0.3, { type: 'square', f, peak: 0.05, a: 0.004 })
+      bell(d, t + i * 0.09, f * 2, 0.9, 0.12)
+    })
+    tone(d, t + 0.4, 0.9, { type: 'square', f: 1568, peak: 0.05, a: 0.01, vib: 8, vibRate: 7 })
+    bell(d, t + 0.4, 3136, 1.6, 0.2)
+  })
+  R('newBest', ({ now, out, tone, bell }, o) => {
+    // a ticking stopwatch click + "ta-da"
+    const t = now()
+    const d = out(o.vol ?? 0.35, o.pan)
+    for (let i = 0; i < 3; i++) tone(d, t + i * 0.07, 0.03, { type: 'square', f: 2400, peak: 0.08, a: 0.001 })
+    bell(d, t + 0.25, 1319, 0.8, 0.2)
+    bell(d, t + 0.37, 1976, 1.3, 0.22)
+  })
+
   // --- Playroom ---------------------------------------------------------------------------------
   R('boing', ({ now, out, tone }, o) => {
     const t = now()

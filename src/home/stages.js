@@ -202,6 +202,7 @@ export function createStages(ctx, { wake, breakfast, playroom, reveal, ride, wor
       toPlayroom: () => {
         setStage('playroom')
       },
+      toBreakfast: () => setStage('breakfast'),
       adopt: (id) => reveal.onAdopted(id),
       toRide: () => setStage('ride'),
     },

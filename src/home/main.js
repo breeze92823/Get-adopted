@@ -33,7 +33,7 @@ import { store } from '../store.js'
 import { homeOnline, initNet, mySession, net, onHome, sendEmote, sendHome, sendPresence, setPresenceSource } from '../net.js'
 import { createRemotePassengers } from '../remote.js'
 import { createEmotePlayer } from '../emotes.js'
-import { SIT as SIT_POSE, seatRender, updateSeating, seating } from '../seating.js'
+import { SIT as SIT_POSE, seatRender, updateSeating, seating, setSeatHip } from '../seating.js'
 import { registerHomeSounds } from './sounds.js'
 import { createMusic } from './music.js'
 import { buildHome } from './building.js'
@@ -146,7 +146,38 @@ function setAvatar(next) {
   animator = makeAnimator(avatar)
   worn = null // the old avatar took its outfit with it
   applyOutfit()
+  measureHip()
 }
+// How high your hips are above your feet (for every seat, bed and ride): read off the rig's hip joint
+// in the avatar's own space, so it is right for any Bloxity proportions, the kid look and a parent's size.
+const hipTmp = new Vector3()
+function measureHip() {
+  const n = avatar?.nodes?.LegL1
+  if (!n) return
+  avatar.updateWorldMatrix(true, true)
+  n.getWorldPosition(hipTmp)
+  avatar.worldToLocal(hipTmp)
+  setSeatHip(hipTmp.y * avatar.scale.y * parentScale)
+}
+// Head squash for this frame only (chewing cheeks). The head bone's own scale belongs to applyProportions
+// (Bloxity proportions + the kid look), so we multiply on top of it and put it back next frame; if
+// something else rescaled the bone meanwhile (a proportions change) that new scale becomes the base.
+// Hats, hair and masks ride on the same bone, so any Bloxity look chews along.
+const headBase = new Vector3()
+const headWrote = new Vector3()
+let headActive = false
+function applyHeadSquash(h) {
+  const n = avatar?.nodes?.Neck1
+  if (!n) return
+  if (headActive && n.scale.equals(headWrote)) n.scale.copy(headBase)
+  headActive = false
+  if (!h) return
+  headBase.copy(n.scale)
+  n.scale.set(headBase.x * h.x, headBase.y * h.y, headBase.z * h.z)
+  headWrote.copy(n.scale)
+  headActive = true
+}
+
 // --- Sunday-best outfit (outfit.js): worn on the avatar, saved, sent to the others ----------------------
 let outfit = decodeOutfit(store.data.outfit) ?? { ...DEFAULT_OUTFIT }
 let parentParts = null
@@ -191,7 +222,10 @@ bloxity.subscribeAuth((s) => {
   }
 })
 bloxity.onAvatarChanged(loadAvatar)
-bloxity.onProportionsChanged(() => applyProportions(avatar, bloxity.getProportions(), parentScale !== 1))
+bloxity.onProportionsChanged(() => {
+  applyProportions(avatar, bloxity.getProportions(), parentScale !== 1)
+  measureHip()
+})
 const playerName = () => {
   const u = bloxity.authState.user
   return (u && (u.username || u.displayName || u.name)) || net.you?.username || 'Kiddo'
@@ -213,7 +247,17 @@ const ctx = {
   lighting,
   store,
   net: { sendHome, onHome, online: homeOnline, mySession },
-  pose: { body: null, overlay: null, weight: 0, squash: 1 },
+  // head: { x, y, z } multipliers on the head bone this frame (chewing cheeks), null = none
+  pose: { body: null, overlay: null, weight: 0, squash: 1, head: null },
+  // your mouth in world space: where bites fly to. A Bloxity head is a 1.6-unit block on the Neck1
+  // bone (character faces +Z), so the mouth is low on its front face in that bone's space: it follows
+  // every head size / proportion, the chewing nods and the cheek squash.
+  mouth(out) {
+    const n = avatar?.nodes?.Neck1
+    if (!n) return out.set(owner.x, owner.y + 1.0, owner.z)
+    n.updateWorldMatrix(true, false)
+    return n.localToWorld(out.set(0, 0.4, 0.85))
+  },
   zone: { zone: 'home', dest: 0 }, // where you are for the other kids (ride.js: a family world)
   world: null, // the family world you're in (ride.js)
   // this frame as a picture (the family photo)
@@ -239,6 +283,7 @@ const ctx = {
     }
     parentScale = famId ? PARENT.scale : 1
     setGrownUp(avatar, !!famId) // parents have the adult shape, kids the kid look
+    measureHip()
     if (!famId) return
     const fam = FAMILIES.find((f) => f.id === famId)
     parentParts = makeParts(fam)
@@ -403,6 +448,7 @@ function tick(dt, real = dt, draw = true) {
   ctx.pose.body = null
   ctx.pose.overlay = null
   ctx.pose.weight = 0
+  ctx.pose.head = null
   ctx.fovKick = 0
   shot.want = false
 
@@ -455,6 +501,7 @@ function tick(dt, real = dt, draw = true) {
     animIn.overlayWeight = 1
   }
   animator?.update(dt, animIn)
+  applyHeadSquash(ctx.pose.head)
   if (emote.apply(avatar, animator, dt, seatedNow || body ? 99 : owner.speed + (animIn.grounded ? 0 : 99))) sendEmote('')
   // the outfit moves with you (cape sways, wings flap), and your sparkle aura trails behind
   animateOutfit(worn, t, body ? 0 : owner.speed)

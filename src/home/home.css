@@ -207,6 +207,29 @@
 .ga-action.press {
   animation: ga-press 0.25s ease-out;
 }
+/* Rhythm (eating): the ring shrinks onto the button and lands on the beat; the button thumps and glows
+   gold right after each beat. --bp: 0 on the beat .. 1 at the next one. */
+.ga-action {
+  position: relative;
+}
+.ga-action .ga-ring {
+  position: absolute;
+  inset: -6px;
+  border-radius: 26px;
+  border: 4px solid #fff6c0;
+  box-shadow: 0 0 10px rgba(255, 214, 80, 0.9), inset 0 0 8px rgba(255, 214, 80, 0.6);
+  opacity: 0;
+  pointer-events: none;
+}
+.ga-action.beat .ga-ring {
+  opacity: min(1, calc(var(--bp, 1) * 2.2));
+  transform: scale(calc(1 + 0.6 * (1 - var(--bp, 1))));
+}
+.ga-action.beat.show:not(.press) {
+  animation: ga-pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1);
+  transform: scale(calc(1 + 0.07 * (1 - min(1, var(--bp, 1) * 4))));
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.28), 0 0 0 3px rgba(255, 255, 255, 0.7), 0 0 calc(26px * (1 - min(1, var(--bp, 1) * 3))) rgba(255, 214, 80, 0.95);
+}
 .ga-action .i {
   font-size: 1.4em;
 }
@@ -412,6 +435,64 @@
 }
 .ga-meter span {
   text-shadow: 0 2px 0 rgba(0, 0, 0, 0.4);
+}
+/* combo badge next to the meter label: warms from orange to hot pink as the streak grows */
+.ga-meter .ga-combo {
+  --heat: 0;
+  display: none;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 0.95em;
+  color: #fff;
+  background: color-mix(in srgb, #ff4f8b calc(var(--heat) * 100%), #ff9a3a);
+  box-shadow: 0 0 calc(4px + var(--heat) * 14px) rgba(255, 120, 80, 0.9);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+}
+.ga-meter .ga-combo.on {
+  display: inline-block;
+}
+.ga-meter .ga-combo.pop {
+  animation: ga-pop 0.35s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+/* PERFECT! / GOOD! / YUMMY x5! popping up over the meter */
+.ga-meter .ga-judge {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 4px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: clamp(20px, 3.2vw, 30px);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fff;
+  -webkit-text-stroke: 1.5px rgba(90, 40, 140, 0.8);
+  text-shadow: 0 3px 0 rgba(60, 20, 100, 0.5);
+  opacity: 0;
+  pointer-events: none;
+}
+.ga-meter .ga-judge.perfect {
+  color: #ffe066;
+}
+.ga-meter .ga-judge.good {
+  color: #9ff0ff;
+  font-size: clamp(16px, 2.4vw, 22px);
+}
+.ga-meter .ga-judge.combo {
+  color: #ff8fc8;
+}
+.ga-meter .ga-judge.best {
+  color: #b6ff8a;
+}
+.ga-meter .ga-judge.show {
+  animation: ga-judge 0.75s cubic-bezier(0.2, 1.4, 0.4, 1) forwards;
+}
+@keyframes ga-judge {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(0.5); }
+  25% { opacity: 1; transform: translate(-50%, -4px) scale(1.15); }
+  70% { opacity: 1; transform: translate(-50%, -10px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -22px) scale(0.95); }
 }
 .ga-meter div {
   margin-top: 4px;
